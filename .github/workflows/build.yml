@@ -23,13 +23,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev build-essential ccache
 
-      - name: Install Buildozer
+      - name: Install latest Buildozer
         run: |
           pip install --upgrade pip
-          pip install buildozer "cython<3" virtualenv setuptools
+          pip install "cython<3" virtualenv setuptools
+          pip install https://github.com/kivy/buildozer/archive/master.zip
 
-      - name: Use stable Android API
-        run: sed -i 's/^android.api = .*/android.api = 33/' buildozer.spec
+      - name: Pin stable Android versions
+        run: |
+          sed -i 's/^android.api = .*/android.api = 33/' buildozer.spec
+          sed -i '/^\[app\]/a android.build_tools_version = 34.0.0' buildozer.spec
+          cat buildozer.spec
 
       - name: Build APK
         run: buildozer -v android debug
