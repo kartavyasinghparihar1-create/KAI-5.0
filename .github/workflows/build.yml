@@ -23,17 +23,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev build-essential ccache
 
-      - name: Install latest Buildozer
+      - name: Install Buildozer
         run: |
           pip install --upgrade pip
           pip install "cython<3" virtualenv setuptools
           pip install https://github.com/kivy/buildozer/archive/master.zip
 
-      - name: Pin stable Android versions
+      - name: Pre-install stable Android SDK
         run: |
-          sed -i 's/^android.api = .*/android.api = 33/' buildozer.spec
-          sed -i '/^\[app\]/a android.build_tools_version = 34.0.0' buildozer.spec
-          cat buildozer.spec
+          SDK=$HOME/.buildozer/android/platform/android-sdk
+          mkdir -p $SDK
+          cd $SDK
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip -O cmd.zip
+          unzip -q cmd.zip
+          yes | $SDK/tools/bin/sdkmanager --sdk_root=$SDK --licenses > /dev/null || true
+          $SDK/tools/bin/sdkmanager --sdk_root=$SDK "platform-tools" "build-tools;34.0.0" "platforms;android-33"
+          ls $SDK/build-tools
+
+      - name: Pin Android API
+        run: sed -i 's/^android.api = .*/android.api = 33/' buildozer.spec
 
       - name: Build APK
         run: buildozer -v android debug
