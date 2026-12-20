@@ -18,10 +18,16 @@ jobs:
         with:
           python-version: "3.10"
 
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Install system packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev build-essential ccache
+          sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev build-essential ccache
 
       - name: Install Buildozer
         run: |
@@ -39,28 +45,22 @@ jobs:
           yes | $SDK/tools/bin/sdkmanager --sdk_root=$SDK --licenses > /dev/null || true
           $SDK/tools/bin/sdkmanager --sdk_root=$SDK "platform-tools" "build-tools;34.0.0" "platforms;android-33"
 
-      - name: Pin Android API
-        run: sed -i 's/^android.api = .*/android.api = 33/' buildozer.spec
-
       - name: Build APK
         run: |
           set -o pipefail
+          echo "JAVA_HOME is $JAVA_HOME"
+          java -version
           buildozer -v android debug 2>&1 | tee build.log
 
       - name: Show real error
         if: failure()
         run: |
           sed -i 's/\x1b\[[0-9;]*m//g' build.log
-          n=$(grep -n "Command failed" build.log | head -1 | cut -d: -f1)
-          if [ -z "$n" ]; then
-            echo "No Command failed line found, showing last 80 lines"
-            tail -80 build.log
-          else
-            start=$((n-80))
-            if [ $start -lt 1 ]; then start=1; fi
-            echo "Showing lines $start to $n"
-            sed -n "${start},${n}p" build.log
-          fi
+          echo "===== GRADLE PROBLEMS ====="
+          grep -n -E "What went wrong|FAILURE:|Execution failed|BUILD FAILED|error:|Could not|requires Java|Unsupported" build.log | tail -40
+          echo "===== LAST 60 LINES BEFORE FAILURE ====="
+          n=$(grep -n "gradlew failed" build.log | head -1 | cut -d: -f1)
+          if [ -n "$n" ]; then sed -n "$((n-60)),$((n+3))p" build.log; else tail -60 build.log; fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
